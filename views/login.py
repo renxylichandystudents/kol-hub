@@ -43,6 +43,22 @@ with right:
                 st.session_state["pending_user"] = u
                 st.session_state["login_stage"] = "change_pw" if u["must_change_password"] else "role"
                 st.rerun()
+        rs = st.session_state.get("_reset_status")
+        if rs == "direset":
+            st.info("Kata sandi sudah direset dari Secrets. Masuk dengan sandi sementara, lalu buat sandi baru.")
+        elif rs == "email_tidak_ditemukan":
+            st.warning("RESET_PASSWORD_EMAIL di Secrets tidak cocok dengan akun mana pun.")
+        with st.expander("Lupa kata sandi?"):
+            st.markdown(
+                "Kata sandi tersimpan terenkripsi, jadi tidak bisa dilihat — hanya bisa **direset**.\n\n"
+                "**Pengguna biasa:** minta Super User membuka *Akses & Role* → pilih akun Anda → **Reset kata sandi**.\n\n"
+                "**Super User (pemilik aplikasi):**\n"
+                "1. Buka **share.streamlit.io** → aplikasi kol-hub → ⋮ → **Settings → Secrets**.\n"
+                "2. Tambahkan dua baris:\n"
+                "   `RESET_PASSWORD_EMAIL = \"email-anda@mitra10.co.id\"`\n"
+                "   `RESET_PASSWORD_TEMP = \"sandi-sementara-buatan-anda\"`\n"
+                "3. Klik **Save** (app restart otomatis), lalu masuk dengan sandi sementara itu dan buat sandi baru.\n"
+                "4. Hapus kedua baris tadi dari Secrets.")
         if auth.sso_configured():
             sso_email = auth.sso_user_email()
             if sso_email:

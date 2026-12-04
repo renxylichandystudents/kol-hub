@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import hashlib
 import os
 import secrets
 import string
@@ -95,6 +96,29 @@ def bootstrap_superuser(_url: str) -> str:
         cur.execute("INSERT INTO activity_log (user_id, aksi, entitas, entitas_id, label) VALUES (%s,'setup_superuser','user',%s,%s)",
                     (uid, str(uid), "Akun Super User awal dibuat oleh proses setup"))
     return "dibuat"
+
+
+def reset_from_secrets(_url: str) -> str:
+    """Reset kata sandi darurat lewat Streamlit Secrets (untuk Super User yang lupa sandi):
+    RESET_PASSWORD_EMAIL + RESET_PASSWORD_TEMP. Sandi sementara wajib diganti saat login.
+    Dijalankan sekali per pasangan nilai (sidik jari dicatat di activity_log) sehingga reboot berikutnya
+    tidak menimpa sandi baru. Hapus kedua baris dari Secrets setelah berhasil login."""
+    email, pw = _secret("RESET_PASSWORD_EMAIL"), _secret("RESET_PASSWORD_TEMP")
+    if not email or not pw:
+        return "tidak_aktif"
+    email = email.strip().lower()
+    fp = "reset:" + hashlib.sha256(f"{email}|{pw}".encode()).hexdigest()[:24]
+    if db.scalar("SELECT COUNT(*) FROM activity_log WHERE aksi='reset_kata_sandi_secrets' AND label=%s", (fp,)):
+        return "sudah"
+    u = db.one("SELECT id FROM users WHERE lower(email)=%s", (email,))
+    if not u:
+        return "email_tidak_ditemukan"
+    with db.transaction() as cur:
+        cur.execute("""UPDATE users SET password_hash=%s, must_change_password=TRUE, failed_attempts=0,
+                       locked_until=NULL, is_active=TRUE WHERE id=%s""", (hash_password(pw), u["id"]))
+        cur.execute("INSERT INTO activity_log (user_id, aksi, entitas, entitas_id, label) VALUES (%s,'reset_kata_sandi_secrets','user',%s,%s)",
+                    (u["id"], str(u["id"]), fp))
+    return "direset"
 
 
 # ------------------------------------------------------------------ login flow

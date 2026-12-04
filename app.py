@@ -20,6 +20,7 @@ if not url:
 try:
     migrate.ensure_schema(url)
     su_status = auth.bootstrap_superuser(url)
+    st.session_state["_reset_status"] = auth.reset_from_secrets(url)
 except Exception as e:  # koneksi/migrasi gagal → tampilkan jelas, jangan blank
     st.error(f"Tidak dapat menyiapkan database: {e}")
     st.stop()
